@@ -165,13 +165,16 @@ Most documentation tools either ask you to write everything (you won't) or auto-
 └─────────────────────────────────────────────────────────┘
 ```
 
-**The agent detects three types of high-value signals:**
+**The agent detects four types of high-value signals:**
 
 | Signal | What to look for | Example |
 |---|---|---|
 | **Architectural shifts** | Two patterns for the same task | `BaseSearchQueryService` exists but `ArticleQueryService` doesn't extend it |
 | **Complexity hotspots** | Dense TODOs, high line count, many contributors | A 400-line service with 5 FIXME comments |
 | **Boundary layers** | External API clients, webhook handlers, SDK wrappers | `StripePaymentService` + `stripe.php` config |
+| **Config-vs-code drift** | Env vars read but never set, unused variables, alarms pointing at the wrong resource | Code reads `EXPIRY_DAYS`, but Terraform sets it on a different function |
+
+Works across stacks: Laravel, Rails, Node, Django/FastAPI, Go, Spring, and serverless/infrastructure-as-code projects (Terraform, CDK, SAM), where the infrastructure code is scanned as deeply as the application code.
 
 **Every hypothesis comes with a confidence score:**
 
@@ -189,8 +192,8 @@ You choose how to audit: review everything, review only low-confidence items, or
 
 Every topic file has `code-paths` in its frontmatter — the specific files and directories it describes. When your workflow detects changes to:
 
-- **Database migrations** overlapping a topic's code-paths → agent re-verifies the topic
-- **API routes, controllers, resources** overlapping code-paths → agent re-verifies
+- **Schema changes** (migrations, or table definitions in Terraform/CDK) overlapping a topic's code-paths → agent re-verifies the topic
+- **API surface changes** (routes, controllers, handlers, endpoint and queue definitions) overlapping code-paths → agent re-verifies
 - **Refactoring** (explicitly flagged) → agent re-verifies
 
 Re-verification: agent re-reads the code, compares every claim in the topic against current behavior, updates what changed, bumps `last-verified` and `confidence_score`.
@@ -266,6 +269,10 @@ code-wiki/
 │   ├── wiki-init.md          # scaffold wiki/ in any project
 │   ├── wiki-bootstrap.md     # draft-first: scan, hypothesize, audit
 │   └── wiki-lint.md          # health audit, severity-tiered
+├── commands/                 # ready-made Claude Code slash-command wrappers
+│   ├── wiki-init.md
+│   ├── wiki-bootstrap.md
+│   └── wiki-lint.md
 └── templates/
     ├── conventions.md         # format spec, triggers, creation rules
     └── topic-template.md      # blank topic file with all sections

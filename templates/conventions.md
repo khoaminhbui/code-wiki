@@ -67,7 +67,7 @@ Three triggers, each catching a different case:
 
 If yes to either → propose a new topic or addition to an existing topic.
 
-**3. Bootstrap (day zero).** `/wiki-bootstrap` creates the initial set by reading the codebase and interviewing the human. This only runs once.
+**3. Bootstrap (day zero).** `/wiki-bootstrap` creates the initial set: the agent reads the codebase, drafts topics with hypothesized decisions and gotchas, and the human audits them (confirm or correct, never write from scratch). This only runs once.
 
 No single trigger catches everything. Query-filing catches "I needed this and it wasn't there." Review-check catches "I changed this and nothing documented it." Bootstrap catches "we're starting from zero."
 

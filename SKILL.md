@@ -10,94 +10,75 @@ A wiki system for codebases where:
 - **Code is the source of truth.** The wiki captures what code can't express — decisions, rationale, gotchas.
 - **Agents draft it, humans audit.** The agent hypothesizes decisions and gotchas from code patterns. You confirm or correct — never write from scratch.
 - **Zero infrastructure.** Flat markdown files. No vector DB, no indexing pipeline, no separate server.
-- **Trigger-based freshness.** Topics re-verified only when relevant code changes (migrations, API routes, refactors), not on every commit.
+- **Trigger-based freshness.** Topics re-verified only when relevant code changes (schema, API surface, refactors — trigger paths are set per stack by `/wiki-init`), not on every commit.
 
 ## installation
 
-### Claude Code
+Install the whole package (`skills/` **and** `templates/` — `/wiki-init` reads `templates/conventions.md`). Paths below assume the layout stays intact: `<install-dir>/skills/*.md`, `<install-dir>/templates/*.md`.
 
-Clone or copy into your project's `.claude/skills/` directory:
+### Claude Code
 
 ```bash
 # option 1: clone into skills
 git clone https://github.com/tuandm/code-wiki.git .claude/skills/code-wiki
 
-# option 2: copy just the skills (no git history)
-cp -r /path/to/code-wiki/skills/ .claude/skills/code-wiki/
+# option 2: copy without git history
+mkdir -p .claude/skills/code-wiki
+cp -R /path/to/code-wiki/{SKILL.md,skills,templates,commands} .claude/skills/code-wiki/
 ```
 
-Then create command wrappers so you can use `/wiki-init`, `/wiki-bootstrap`, `/wiki-lint`:
+Then install the ready-made command wrappers so `/wiki-init`, `/wiki-bootstrap`, `/wiki-lint` work as slash commands:
 
 ```bash
-# .claude/commands/wiki-init.md
-cat > .claude/commands/wiki-init.md << 'EOF'
----
-description: Scaffold a wiki/ directory in the current project
----
-Read the skill file at .claude/skills/code-wiki/wiki-init.md and execute its process steps.
-EOF
-
-# .claude/commands/wiki-bootstrap.md
-cat > .claude/commands/wiki-bootstrap.md << 'EOF'
----
-description: Bootstrap wiki — agent drafts topics from code, you audit
----
-Read the skill file at .claude/skills/code-wiki/wiki-bootstrap.md and execute its process steps.
-EOF
-
-# .claude/commands/wiki-lint.md
-cat > .claude/commands/wiki-lint.md << 'EOF'
----
-description: Audit wiki health with severity-tiered checks
-argument-hint: [--fix]
----
-Read the skill file at .claude/skills/code-wiki/wiki-lint.md and execute its process steps for: $ARGUMENTS
-EOF
+mkdir -p .claude/commands
+cp .claude/skills/code-wiki/commands/*.md .claude/commands/
 ```
 
-After this, `/wiki-init`, `/wiki-bootstrap`, and `/wiki-lint` work as slash commands in Claude Code.
+The wrappers point at `.claude/skills/code-wiki/skills/<command>.md`. If you install somewhere else, edit the path in each wrapper.
 
 ### Codex CLI
 
-Copy the skills into your project and add to AGENTS.md:
-
 ```bash
-cp -r /path/to/code-wiki/skills/ .agents/skills/code-wiki/
+mkdir -p .agents/skills/code-wiki
+cp -R /path/to/code-wiki/{skills,templates} .agents/skills/code-wiki/
 ```
 
 Add to your `AGENTS.md`:
 ```markdown
 ## wiki skills
-- Read `.agents/skills/code-wiki/wiki-init.md` when asked to set up a wiki
-- Read `.agents/skills/code-wiki/wiki-bootstrap.md` when asked to bootstrap a wiki
-- Read `.agents/skills/code-wiki/wiki-lint.md` when asked to lint the wiki
+- Read `.agents/skills/code-wiki/skills/wiki-init.md` when asked to set up a wiki
+- Read `.agents/skills/code-wiki/skills/wiki-bootstrap.md` when asked to bootstrap a wiki
+- Read `.agents/skills/code-wiki/skills/wiki-lint.md` when asked to lint the wiki
 ```
 
 ### Cursor
 
-Copy the skills and add to `.cursor/rules/`:
-
 ```bash
-cp -r /path/to/code-wiki/skills/ .cursor/skills/code-wiki/
+mkdir -p .cursor/skills/code-wiki
+cp -R /path/to/code-wiki/{skills,templates} .cursor/skills/code-wiki/
 ```
 
 Add a rule file `.cursor/rules/code-wiki.md`:
 ```markdown
 When the user asks about wiki, documentation, or tribal knowledge:
-- For setup: read .cursor/skills/code-wiki/wiki-init.md
-- For bootstrapping: read .cursor/skills/code-wiki/wiki-bootstrap.md
-- For health checks: read .cursor/skills/code-wiki/wiki-lint.md
+- For setup: read .cursor/skills/code-wiki/skills/wiki-init.md
+- For bootstrapping: read .cursor/skills/code-wiki/skills/wiki-bootstrap.md
+- For health checks: read .cursor/skills/code-wiki/skills/wiki-lint.md
 ```
 
 ### Gemini CLI
 
-Copy the skills and reference in `GEMINI.md`:
+```bash
+mkdir -p .gemini/skills/code-wiki
+cp -R /path/to/code-wiki/{skills,templates} .gemini/skills/code-wiki/
+```
 
+Reference them in `GEMINI.md`:
 ```markdown
 ## wiki skills
-- Wiki setup: read `skills/code-wiki/wiki-init.md`
-- Wiki bootstrap: read `skills/code-wiki/wiki-bootstrap.md`
-- Wiki lint: read `skills/code-wiki/wiki-lint.md`
+- Wiki setup: read `.gemini/skills/code-wiki/skills/wiki-init.md`
+- Wiki bootstrap: read `.gemini/skills/code-wiki/skills/wiki-bootstrap.md`
+- Wiki lint: read `.gemini/skills/code-wiki/skills/wiki-lint.md`
 ```
 
 ### Any other agent
@@ -129,7 +110,7 @@ code-wiki fills the gap between what code shows and what engineers need to know.
 
 ## keeping it fresh
 
-Topics have `code-paths` in frontmatter. When your review workflow detects changes to migrations, API routes, or controllers overlapping a topic's code-paths, the agent re-verifies that topic — re-reads the code, compares claims, updates what changed, stamps a new date.
+Topics have `code-paths` in frontmatter. When your review workflow detects changes to the trigger paths `/wiki-init` chose for your stack (schema, API surface, handlers, queues) overlapping a topic's code-paths, the agent re-verifies that topic — re-reads the code, compares claims, updates what changed, stamps a new date.
 
 `/wiki-lint` catches topics that slipped through triggers.
 

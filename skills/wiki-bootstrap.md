@@ -25,12 +25,14 @@ The agent reads the codebase and builds a complete picture before generating any
 
 ### 1a. Read project structure
 
-- Identify project root (`.git/`, `package.json`, `composer.json`, `Cargo.toml`, `go.mod`, etc.)
-- Identify primary language/framework
+- Identify project root (`.git/`, `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `pom.xml`, `*.tf`, `serverless.yml`, etc.)
+- Identify primary language/framework — and the deployment model (server/container, serverless functions, infrastructure-as-code). For serverless + IaC projects the infrastructure code *is* the architecture: queues, event sources, tables and IAM are where most decisions live, so scan them as deeply as application code.
 - List top-level directories
-- Find key config files (database, cache, queue, auth, search)
-- Find route definitions, model/entity definitions, service/business-logic directories
-- Count: models, routes, services, migrations, tests
+- Find key config files (database, cache, queue, auth, search, per-environment config)
+- Find route/endpoint definitions, handler entry points, model/entity/table definitions, service/business-logic directories
+- Count: models/tables, routes/endpoints, handlers/services, migrations, tests
+- Read existing docs (README, docs/, ADRs) as **hints only**. Where they contradict the code, the code wins and the contradiction becomes a gotcha ("README says X, code does Y").
+- Skim `git log` for ticket-tagged commits that explain a change ("move to env var", "use vehicle id instead of vin") — these are the best evidence for decisions and supersessions.
 
 ### 1b. Identify architectural areas
 
@@ -49,12 +51,17 @@ Group findings into areas. Standard detection:
 | Deployment | deploy scripts, CI config, Dockerfiles |
 | Testing | test directories, test config |
 | External integrations | API clients, webhooks, third-party SDKs |
+| Messaging / event ingestion | queues, topics, streams, event-source mappings, consumers; retry counts, dead-letter queues, partial-batch failure handling |
+| Data lifecycle / retention | TTL settings, purge/archive jobs, delete endpoints, PII handling, backups/PITR |
+| Infrastructure-as-code | Terraform/Terragrunt, CDK, CloudFormation/SAM, Pulumi; per-environment config, state layout, imported resources |
+| Access & secrets | IAM roles/policies, permission boundaries, KMS keys, secret stores |
+| Observability | alarms, dashboards, log groups, tracing; what pages whom |
 
-Only list areas that actually exist in the code.
+Only list areas that actually exist in the code. Areas can be split or merged to match the project — a small serverless service may be best described by its data flows (ingest → store → query → expire) rather than by these layers.
 
 ### 1c. Detect high-value context markers
 
-Scan for three categories of signal that produce the richest wiki topics:
+Scan for four categories of signal that produce the richest wiki topics:
 
 **Architectural shifts** — two different patterns for the same task.
 - Look for: a base class AND standalone implementations of the same concern, deprecated/legacy modules alongside replacements, commented-out imports, migration files that rename or drop tables.
@@ -67,6 +74,10 @@ Scan for three categories of signal that produce the richest wiki topics:
 **Boundary layers** — intersections with external systems.
 - Look for: API client classes, webhook handlers, SDK wrappers, config files referencing external service URLs/keys, queue jobs that call external APIs.
 - Example signal: `StripePaymentService` + `stripe.php` config → payment integration boundary worth documenting.
+
+**Config-vs-code drift** — especially common in infrastructure-as-code projects.
+- Look for: env vars the code reads but the infra never sets (or sets on a different function), declared variables nothing uses, resources defined but never referenced, hard-coded names where a resource reference would be expected, alarms whose name and metric point at different resources, retry/timeout settings that don't line up (queue visibility timeout vs function timeout).
+- Example signal: code reads `EXPIRY_DAYS` with a default of 90, but Terraform passes `expiry_days` only to a different function → the setting has no effect; the default always applies.
 
 ### 1d. Auto-draft current behavior per area
 
@@ -154,7 +165,7 @@ Update `wiki/index.md` with all draft topics, marked as `[DRAFT]`:
 
 ### 2d. Auto-rank by signal density
 
-Rank topics automatically by: number of architectural shifts detected + number of complexity hotspots + number of hypothesized gotchas. More signals = higher rank (more knowledge at risk of being lost).
+Rank topics automatically by: number of architectural shifts detected + complexity hotspots + config-vs-code drift findings + hypothesized gotchas. More signals = higher rank (more knowledge at risk of being lost).
 
 ## Phase 3: Audit (5-15 minutes of human input)
 
